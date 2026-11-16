@@ -6,10 +6,11 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import tqdm
-from pyiem import iemre
+from pyiem.database import get_sqlalchemy_conn
+from pyiem.grid.nav import get_nav
 from pyiem.grid.zs import CachingZonalStats
 from pyiem.plot import figure_axes
-from pyiem.util import get_sqlalchemy_conn, ncopen
+from pyiem.util import ncopen
 
 
 def get_data():
@@ -23,27 +24,25 @@ def get_data():
         )
 
     rows = []
-    for year in tqdm.tqdm(range(1893, 2022)):
+    for year in tqdm.tqdm(range(1893, 2027)):
         with ncopen(f"/mesonet/data/iemre/{year}_iemre_daily.nc") as nc:
             high = nc.variables["low_tmpk_12z"]
             if year == 1893:
                 hasdata = np.zeros(
                     (nc.dimensions["lat"].size, nc.dimensions["lon"].size)
                 )
-                czs = CachingZonalStats(iemre.AFFINE)
+                czs = CachingZonalStats(get_nav("iemre", "conus").affine_image)
                 czs.gen_stats(hasdata, states["the_geom"])
                 for nav in czs.gridnav:
                     grid = np.ones((nav.ysz, nav.xsz))
                     grid[nav.mask] = 0.0
                     jslice = slice(nav.y0, nav.y0 + nav.ysz)
                     islice = slice(nav.x0, nav.x0 + nav.xsz)
-                    hasdata[jslice, islice] = np.where(
-                        grid > 0, 1, hasdata[jslice, islice]
-                    )
+                    hasdata[jslice, islice] = np.where(grid > 0, 1, 0)
 
-            minval = high[200]
+            minval = np.flipud(high[200])
             for idx in range(201, 360):
-                minval = np.minimum(minval, high[idx])
+                minval = np.minimum(minval, np.flipud(high[idx]))
                 rows.append(
                     dict(
                         year=year,
@@ -62,13 +61,13 @@ def main():
     """go"""
     if not os.path.isfile("/tmp/iemre.csv"):
         get_data()
-    df = pd.read_csv("/tmp/iemre.csv")
+    df = pd.read_csv("/tmp/iemre.csv", na_values=["--"])
     iowapts = df["count"].max()
     df["areal"] = df["count"] / iowapts * 100.0
     (fig, ax) = figure_axes(
         apctx={"_r": "43"},
-        title=r"Iowa Accumulated Areal Coverage of First Fall sub 32$^\circ$F",
-        subtitle="Based on grid analysis between 1893-2021",
+        title="Iowa Accumulated Areal Coverage of First Fall sub 32°F",
+        subtitle="Based on grid analysis between 1893-2026",
     )
     df2 = df.groupby("doy").mean()
     ax.plot(df2.index.values, df2["areal"].values, label="Average", lw=2)
@@ -76,8 +75,8 @@ def main():
     ax.plot(df2.index.values, df2["areal"].values, label="Max", lw=2)
     df2 = df.groupby("doy").min()
     ax.plot(df2.index.values, df2["areal"].values, label="Min", lw=2)
-    df2 = df[df["year"] == 2021]
-    ax.plot(df2["doy"].values, df2["areal"].values, label="2021", lw=2)
+    df2 = df[df["year"] == 2026]
+    ax.plot(df2["doy"].values, df2["areal"].values, label="2026", lw=2)
     ax.grid(True)
     ax.legend(loc=2)
     xticks = []
@@ -91,7 +90,7 @@ def main():
     ax.set_xlim(235, 336)
     ax.set_yticks([0, 10, 25, 50, 75, 90, 100])
     ax.set_ylabel("Areal Coverage [%]")
-    fig.savefig("220923.png")
+    fig.savefig("261116.png")
 
 
 if __name__ == "__main__":
