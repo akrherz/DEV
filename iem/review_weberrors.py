@@ -2,6 +2,7 @@
 Review website_telemetry for errors.
 """
 
+import subprocess
 from datetime import timedelta
 
 import click
@@ -31,6 +32,10 @@ VHOST_MAPPER = {
 @click.option("--ignoreapi", is_flag=True, help="Ignore API requests")
 def main(hours: int, ignoreapi: bool) -> None:
     """Go Main Go."""
+    # Allow https to localhost dev hosts to work
+    ca_root = subprocess.check_output(["mkcert", "-CAROOT"]).decode().strip()
+    ca_path = f"{ca_root}/rootCA.pem"
+
     with get_sqlalchemy_conn("mesosite") as conn:
         # We want errors and not ones related to proxy or load balancers
         # 502 is a bad response, but mostly a false positive
@@ -62,7 +67,9 @@ def main(hours: int, ignoreapi: bool) -> None:
         waiting = True
         while waiting:
             vhost = VHOST_MAPPER.get(vhost, vhost)
-            req = requests.get(f"http://{vhost}{uri}", timeout=600)
+            req = requests.get(
+                f"https://{vhost}{uri}", verify=ca_path, timeout=600
+            )
             # Rumfields Known Knowns
             if req.status_code in [200, 301, 400, 404, 422, 503]:
                 waiting = False
