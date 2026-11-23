@@ -50,7 +50,7 @@ def main(icao: str):
                 "last_year": int(line[77:81]),
                 "count": int(line[82:]),
                 "lat": float(line[12:21]),
-                "lon": float(line[22:31]),
+                "lon": float(line[21:31]),
                 "line": line.strip(),
             }
         )

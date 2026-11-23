@@ -64,11 +64,7 @@ def main():
                 f"[{row['min']:%Y%m%d}-{row['max']:%Y%m%d})is unknown "
                 "to RAOB network"
             )
-            print(
-                "delete from raob_profile p USING raob_flights f "
-                f"WHERE p.fid = f.fid and f.station = '{station}';"
-                f"delete from raob_flights where station = '{station}';"
-            )
+            print(f"delete from raob_flights where station = '{station}';")
 
     print(" + Checking for unknown IGRA2 stations with 30_000 obs")
     for igra2, info in igra2_known.items():
@@ -91,7 +87,7 @@ def main():
             if icao not in iem_xref["id"].to_list():
                 print(f"IGRA2 station {igra2} has ICAO {icao}, not in IEM")
 
-    print(" * Checking _ Virtual sites without backend station info")
+    print(" + Checking _ Virtual sites without backend station info")
     for _, row in iem_xref.iterrows():
         if not row["id"].startswith("_"):
             continue
@@ -109,7 +105,8 @@ def main():
         if pd.isna(row["synop"]):
             print(f"Station {row['id']} has no synop assignment...")
             continue
-        igra2id = f"{row['country']}M000{row['synop']:05.0f}"
+        _id = "M" if row["synop"] > 50000 else "W"
+        igra2id = f"{row['country']}{_id}000{row['synop']:05.0f}"
         if igra2id not in igra2_known:
             print(
                 f"{igra2id} iem:{row['id']} archive_end:{row['archive_end']} "
