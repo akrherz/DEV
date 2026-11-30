@@ -14,3 +14,9 @@ select = [
     "F",
     "I",
 ]
+
+[tool.pyrefly]
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
