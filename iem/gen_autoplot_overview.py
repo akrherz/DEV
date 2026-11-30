@@ -1,6 +1,8 @@
 """Create HTML and resources to drive an autoplot overview page."""
 
+from html import escape
 from io import StringIO
+from textwrap import shorten
 
 import requests
 from bs4 import BeautifulSoup
@@ -12,29 +14,25 @@ BASEURL = "https://mesonet.agron.iastate.edu/plotting/auto"
 STORAGE = "/mesonet/share/pickup/autoplot"
 
 
-def write_html(html, plot, meta, counter):
+def write_html(html, plot, meta):
     """Write HTML."""
-    desc = meta["description"]
-    if len(desc) > 120:
-        # careful of dangling HTML tags :(
-        with StringIO(" ".join(desc.split()[:30])) as sio:
-            desc = BeautifulSoup(sio, "lxml").text
+    desc = BeautifulSoup(meta["description"], "lxml").get_text(" ", strip=True)
+    desc = shorten(desc, width=120, placeholder="...")
     html.write(
-        '<div class="col-md-3 mb-3">'
+        '<div class="col">'
         '<div class="card h-100">'
         '<div class="card-body">'
         f'<a href="/plotting/auto/?q={plot["id"]}" '
         'class="text-decoration-none">'
-        f'<h5 class="card-title">#{plot["id"]}. {plot["label"]}</h5></a>'
-        f'<a href="/plotting/auto/?q={plot["id"]}">'
+        f'<h3 class="card-title h5">#{plot["id"]}. '
+        f"{escape(plot['label'])}</h3>"
+        '<div class="ratio ratio-4x3 mb-2">'
         f'<img src="/pickup/autoplot/{plot["id"]}_thumb.png" '
-        'loading="lazy" '
-        f'class="img-fluid mb-2" alt="Plot {plot["id"]} thumbnail"></a>'
-        f'<p class="card-text">{desc}</p>'
+        'loading="lazy" class="object-fit-contain" alt="">'
+        "</div></a>"
+        f'<p class="card-text">{escape(desc)}</p>'
         "</div></div></div>\n"
     )
-    if counter % 4 == 0:
-        html.write('</div><!-- ./row --><div class="row g-3">\n')
 
 
 def main():
@@ -43,14 +41,27 @@ def main():
     # 1. get general metadata for all autoplots
     entries = requests.get(f"{BASEURL}/meta/0.json", timeout=30).json()
 
-    counter = 1
+    html.write('<nav aria-label="Autoplot sections" class="mb-4">\n')
+    html.write('<ul class="list-inline mb-0">\n')
+    for index, section in enumerate(entries["plots"]):
+        html.write(
+            '<li class="list-inline-item">'
+            f'<a href="#autoplot-section-{index}">'
+            f"{escape(section['label'])}</a></li>\n"
+        )
+    html.write("</ul></nav>\n")
+
     # for each entry
-    for section in entries["plots"]:
-        if counter > 1:
-            html.write("</div>\n")
-        counter = 1
-        html.write(f"<h2>{section['label']}</h2>\n")
-        html.write('<div class="row g-3">\n')
+    for index, section in enumerate(entries["plots"]):
+        html.write('<section class="mb-4">\n')
+        html.write(
+            f'<h2 id="autoplot-section-{index}">'
+            f"{escape(section['label'])}</h2>\n"
+        )
+        html.write(
+            '<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">\n'
+        )
+        count = 0
         progress = tqdm(section["options"])
         for plot in progress:
             apid = plot["id"]
@@ -73,14 +84,17 @@ def main():
             meta = requests.get(
                 f"{BASEURL}/meta/{apid}.json", timeout=30
             ).json()
-            write_html(html, plot, meta, counter)
-            counter += 1
+            write_html(html, plot, meta)
+            count += 1
+        html.write("</div>\n")
+        if not count:
+            html.write("<p>No previews are currently available.</p>\n")
+        html.write("</section>\n")
 
     with open(f"{STORAGE}/overview.html", "w", encoding="utf-8") as fh:
         fh.write('<div class="container-fluid">\n')
-        fh.write('<div class="row g-3">\n')
         fh.write(html.getvalue())
-        fh.write("</div></div>")
+        fh.write("</div>")
 
 
 if __name__ == "__main__":
