@@ -2,13 +2,13 @@
 
 from io import StringIO
 
-import httpx
+import requests
 from bs4 import BeautifulSoup
 from pyiem.util import logger
 from tqdm import tqdm
 
 LOG = logger()
-BASEURL = "http://mesonet.agron.iastate.edu/plotting/auto"
+BASEURL = "https://mesonet.agron.iastate.edu/plotting/auto"
 STORAGE = "/mesonet/share/pickup/autoplot"
 
 
@@ -28,6 +28,7 @@ def write_html(html, plot, meta, counter):
         f'<h5 class="card-title">#{plot["id"]}. {plot["label"]}</h5></a>'
         f'<a href="/plotting/auto/?q={plot["id"]}">'
         f'<img src="/pickup/autoplot/{plot["id"]}_thumb.png" '
+        'loading="lazy" '
         f'class="img-fluid mb-2" alt="Plot {plot["id"]} thumbnail"></a>'
         f'<p class="card-text">{desc}</p>'
         "</div></div></div>\n"
@@ -40,7 +41,7 @@ def main():
     """Go Main Go."""
     html = StringIO()
     # 1. get general metadata for all autoplots
-    entries = httpx.get(f"{BASEURL}/meta/0.json", timeout=30).json()
+    entries = requests.get(f"{BASEURL}/meta/0.json", timeout=30).json()
 
     counter = 1
     # for each entry
@@ -62,14 +63,16 @@ def main():
                     f"{uri[:-4]}::_opt_max_tmpf_above:on::"
                     "max_tmpf_above:90.png"
                 )
-            req = httpx.get(uri, timeout=300)
+            req = requests.get(uri, timeout=300)
             if req.status_code != 200:
                 LOG.info("got %s status_code from %s", req.status_code, uri)
                 continue
             with open(f"{STORAGE}/{apid}_thumb.png", "wb") as fh:
                 fh.write(req.content)
             # 3. get autoplot metadata to drive an info box
-            meta = httpx.get(f"{BASEURL}/meta/{apid}.json", timeout=30).json()
+            meta = requests.get(
+                f"{BASEURL}/meta/{apid}.json", timeout=30
+            ).json()
             write_html(html, plot, meta, counter)
             counter += 1
 
