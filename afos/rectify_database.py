@@ -11,7 +11,6 @@ import pandas as pd
 from pyiem.database import sql_helper, with_sqlalchemy_conn
 from pyiem.util import utc
 from pyiem.wmo import WMOProduct
-from pywwa.workflows.fake_afos_dump import compute_afos
 from sqlalchemy.engine import Connection
 from tqdm import tqdm
 
@@ -47,7 +46,7 @@ def do(progress, dt: datetime, limiters: dict, conn: Connection = None):
     limitsql = ""
     for key in ["source", "pil"]:
         if limiters[key] is not None:
-            limitsql += f" and {key} = :{key}"
+            limitsql += f" and substr({key}, 1, 3) = :{key}"
     # DSM is a one-off product without WMO header
     res = conn.execute(
         sql_helper(
@@ -60,6 +59,7 @@ def do(progress, dt: datetime, limiters: dict, conn: Connection = None):
         ),
         {"sts": ts1, "ets": ts2, **limiters},
     )
+    ok = 0
     dups = 0
     updates = 0
     aborts = 0
@@ -70,15 +70,6 @@ def do(progress, dt: datetime, limiters: dict, conn: Connection = None):
         except Exception:
             aborts += 1
             continue
-        try:
-            if prod.afos is None:
-                compute_afos(prod)
-        except Exception:
-            pass
-        # Allows for None check for bbb
-        if is_duplicate(prod, row):
-            dups += 1
-            continue
         table2 = (
             f"products_{prod.valid:%Y}_"
             f"{'0106' if prod.valid.month < 7 else '0712'}"
@@ -87,15 +78,18 @@ def do(progress, dt: datetime, limiters: dict, conn: Connection = None):
         if table != table2:
             aborts += 1
             continue
+        if prod.valid == row["entered"]:
+            ok += 1
+            continue
         delta = (prod.valid - row["entered"]).total_seconds()
         # 6 hour tolerance
         if abs(delta) > (6 * 3_600):
             leave_stamp += 1
-            prod.valid = row["entered"]
+            continue
         conn.execute(
             sql_helper(
                 """
-    UPDATE {table} SET entered = :valid, bbb = :bbb, pil = :pil, data = :data
+    UPDATE {table} SET entered = :valid
     WHERE ctid = :ctid
             """,
                 table=table,
@@ -110,8 +104,8 @@ def do(progress, dt: datetime, limiters: dict, conn: Connection = None):
         )
         updates += 1
     progress.write(
-        f"{ts1:%Y%m%d} Found {dups} duplicates, "
-        f"{updates} updates, {aborts} aborts, and {leave_stamp} leave_stamps"
+        f"{ts1:%Y%m%d} Found [{ok} OK] [{dups} duplicates] "
+        f"[{updates} updates] [{aborts} aborts] [{leave_stamp} leave_stamps]"
     )
     conn.commit()
 

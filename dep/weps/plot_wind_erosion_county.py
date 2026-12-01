@@ -2,20 +2,21 @@
 
 import click
 import geopandas as gpd
+import numpy as np
+import pandas as pd
 from dailyerosion.reference import KG_M2_TO_TON_ACRE
 from matplotlib.colors import BoundaryNorm
-from pyiem.database import get_sqlalchemy_conn
+from pyiem.database import get_sqlalchemy_conn, sql_helper
 from pyiem.plot import MapPlot, get_cmap
 from pyiem.reference import Z_POLITICAL
-from sqlalchemy import text
 
 
 @click.command()
 def main():
     """Go Main Go."""
     with get_sqlalchemy_conn("postgis") as conn:
-        countydf = gpd.read_postgis(
-            text(
+        countydf = gpd.read_postgis(  # type: ignore
+            sql_helper(
                 """
     select st_transform(simple_geom, 5070) as geo, ugc
     from ugcs where substr(ugc, 1, 3) = 'MNC' and end_ts is null
@@ -24,50 +25,58 @@ def main():
             conn,
             geom_col="geo",
             index_col="ugc",
-        )  # type: ignore
+        )
     with get_sqlalchemy_conn("dep") as conn:
-        fieldsdf = gpd.read_postgis(
-            text(
+        fieldsdf = gpd.read_postgis(  # type: ignore
+            sql_helper(
                 """
-        select f.field_id, geom, acres * erosion_kgm2 as et from
-        field_wind_erosion_results r
-        join field f on (r.field_id = f.field_id)
-        where r.valid = '2026-05-14' and erosion_kgm2 > 0
+        with agg as (
+            select field_id, sum(erosion_kgm2) as erosion from
+            field_wind_erosion_results WHERE erosion_kgm2 > 0
+            group by field_id)
+        select f.field_id, f.geom, a.days
+        from field f JOIN agg a on (f.field_id = a.field_id)
                 """
             ),
             conn,
             geom_col="geom",
+            params={
+                "factor": KG_M2_TO_TON_ACRE,
+            },
             index_col="field_id",
-        )  # type: ignore
+        )
 
     # Group the fields by the county they reside in and compute the
     # average erosion for that county
-    countydf["data"] = -0.0001
+    countydf["data"] = pd.NA
     for idx, row in countydf.iterrows():
         localfields = fieldsdf[fieldsdf.within(row["geo"])]
         if len(localfields) < 10:
             print(f"Low sample count {idx} {len(localfields)}")
+            continue
         countydf.loc[idx, "data"] = (
-            localfields["et"].sum() * KG_M2_TO_TON_ACRE / 1000.0
+            localfields["days"].sum() / len(localfields) / 20.0
         )
-    print(countydf)
+    countydf["data"] = pd.to_numeric(countydf["data"])
+    print(countydf["data"])
 
     stats = countydf["data"].describe(
         percentiles=[0.05, 0.25, 0.5, 0.75, 0.95]
     )
+    print(stats)
 
     mp = MapPlot(
         apctx={"_r": "43"},
         sector="state",
         state="MN",
-        title="2026-05-14 Eroding Kilo-Tons per County",
+        title="2007-2026 Wind Erosion Events by County (over all fields)",
         subtitle=(
             f"County mean: {stats['mean']:.1f} "
-            "kilo-tons, "
+            r"days yr{-1}, "
             f" 95%: {stats['95%']:.1f} "
-            "kilo-tons,"
+            r"days yr{-1},"
             f" max: {stats['max']:.1f} "
-            "kilo-tons"
+            r"days yr{-1}"
         ),
         logo="dep",
         caption="Daily Erosion Project",
@@ -86,23 +95,26 @@ def main():
             stats["max"],
         ]
     ]
-    bins = [0, 0, 0, 0, 2, 78, 428]
-
-    cmap = get_cmap("plasma")
-    cmap.set_under("#EEEEEE")
-    norm = BoundaryNorm(bins, cmap.N)
+    bins = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 4]
+    cmap = get_cmap("viridis")
+    cmap.set_bad("#EEEEEE")
+    cmap.set_under(cmap(0.0))
+    cmap.set_over(cmap(1.0))
+    norm = BoundaryNorm(bins, cmap.N, extend="both")
     mp.draw_colorbar(
         bins,
         cmap,
         norm,
-        title="kilo-tons",
-        extend="max",
+        title="Wind Erosion days / yr",
+        extend="both",
         spacing="proportional",
     )
     countydf.to_crs(mp.panels[0].crs).plot(
         aspect=None,
         ax=mp.panels[0].ax,
-        facecolor=cmap(norm(countydf["data"].to_numpy())),
+        facecolor=cmap(
+            norm(np.ma.masked_invalid(countydf["data"].to_numpy()))
+        ),
         edgecolor="k",
         zorder=Z_POLITICAL,
         add_labels=False,
@@ -119,7 +131,7 @@ def main():
         textsize=10,
     )
 
-    mp.fig.savefig("260514_county_acres_tons.png")
+    mp.fig.savefig("MN_county_all_fields_days.png")
 
 
 if __name__ == "__main__":
