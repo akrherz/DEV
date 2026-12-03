@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import click
 import pandas as pd
-from pyiem.database import get_dbconnc, get_sqlalchemy_conn, sql_helper
+from pyiem.database import get_sqlalchemy_conn, sql_helper
 from pyiem.network import Table as NetworkTable
 from pyiem.util import logger
 
@@ -54,42 +54,45 @@ def process(conn, row, station, nt, threshold: int, autozap: bool):
     if res == "":
         return
     tzinfo = ZoneInfo(nt.sts[station]["tzname"])
-    iempgconn, iemcursor = get_dbconnc("iem")
     mapper = {
         "s": "sknt",
         "g": "gust",
         "p": "peak_wind_gust",
     }
-    for entry in res.split():
-        idx = int(entry[:-1])
-        cullrow = obs.loc[idx]
-        colval = entry[-1]
-        col = mapper[colval]
-        conn.execute(
-            sql_helper(
-                "UPDATE {table} SET {col} = null, "
-                "editable = 'f' "
-                "WHERE station = :station and valid = :dt",
-                table=f"t{cullrow['valid']:%Y}",
-                col=col,
-            ),
-            {
-                "station": station,
-                "dt": cullrow["valid"],
-            },
-        )
-        print(f"Setting {cullrow['valid']} {col}->null")
+    with get_sqlalchemy_conn("iem") as iconn:
+        for entry in res.split():
+            idx = int(entry[:-1])
+            cullrow = obs.loc[idx]
+            colval = entry[-1]
+            col = mapper[colval]
+            conn.execute(
+                sql_helper(
+                    "UPDATE {table} SET {col} = null, "
+                    "editable = 'f' "
+                    "WHERE station = :station and valid = :dt",
+                    table=f"t{cullrow['valid']:%Y}",
+                    col=col,
+                ),
+                {
+                    "station": station,
+                    "dt": cullrow["valid"],
+                },
+            )
+            print(f"Setting {cullrow['valid']} {col}->null")
 
-        iemcursor.execute(
-            f"update summary_{cullrow['valid'].year} set max_sknt = null, "
-            "max_gust = null where iemid = %s and day = %s",
-            (
-                nt.sts[station]["iemid"],
-                cullrow["valid"].astimezone(tzinfo).date(),
-            ),
-        )
-    iemcursor.close()
-    iempgconn.commit()
+            iconn.execute(
+                sql_helper(
+                    """
+    update {table} set max_sknt = null,
+    max_gust = null where iemid = :iemid and day = :day""",
+                    table=f"summary_{cullrow['valid']:%Y}",
+                ),
+                {
+                    "iemid": nt.sts[station]["iemid"],
+                    "day": cullrow["valid"].astimezone(tzinfo).date(),
+                },
+            )
+            iconn.commit()
     conn.commit()
 
 
