@@ -14,7 +14,7 @@ LOG = logger()
 def main():
     """Go Main Go."""
     up_till_year = date.today().year
-    hucs = ("102400130204 071000050204").split()
+    hucs = ("071000091205 070802010601").split()
     with get_sqlalchemy_conn("dep") as conn:
         pts = pd.read_sql(
             sql_helper("""
@@ -40,7 +40,7 @@ def main():
         with open("/tmp/dep.cli", "w") as fh:
             fh.write(resp.text)
         cli = read_cli("/tmp/dep.cli", compute_rfactor=True)
-        data = cli.groupby(cli.index.year).sum(numeric_only=True).copy()
+        data = cli.groupby(cli.index.year).sum(numeric_only=True).copy()  # type: ignore
         data.index.name = "year"
         data["huc12"] = row.huc12_code
         dfs.append(data.loc[:up_till_year].reset_index())

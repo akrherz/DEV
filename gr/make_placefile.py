@@ -9,8 +9,8 @@ def main():
     with open("uswtdb.txt", "w", encoding="ascii") as fh:
         fh.write("Title: US Wind Turbines 29 Jul 2022\n")
         fh.write("IconFile: 1, 25, 25, 12, 12, dot.png\n")
-        for _, row in df.iterrows():
-            fh.write(f"Object: {row['ylat']}, {row['xlong']}\n")
+        for row in df.itertuples():
+            fh.write(f"Object: {row.ylat}, {row.xlong}\n")
             fh.write("Icon: 0, 0, 0, 1, 1, hoverText\n")
             fh.write("End:\n")
 
