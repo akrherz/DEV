@@ -6,10 +6,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from matplotlib import cm
 from matplotlib.colors import LogNorm
 from pyiem.database import get_sqlalchemy_conn
-from pyiem.plot import figure_axes
+from pyiem.plot import figure_axes, get_cmap
 
 
 def conv_time(row: Any):
@@ -45,10 +44,11 @@ def main():
     df = df[df["hour"] < 24]
 
     (fig, ax) = figure_axes(
-        title="2000-2025 NWS CLImate Sites",
+        title="2000-2026 NWS CLImate Sites",
         subtitle="Heatmap of Hour of Daily High Temperature",
         figsize=(8, 6),
     )
+    ax.set_position((0.2, 0.1, 0.7, 0.8))
 
     counts = pd.crosstab(df["hour"], df["valid"].dt.isocalendar().week)
     # Do not plot ISO week 53 (too few points)
@@ -62,7 +62,7 @@ def main():
 
     norm = LogNorm(vmin=1, vmax=maxc)
     # create a discrete colormap with 10 colors from the YlGnBu palette
-    cmap = cm.get_cmap("YlGnBu", 14)
+    cmap = get_cmap("viridis")
     # ticks at powers of 10 up to the max count
     max_exp = int(np.ceil(np.log10(maxc))) if maxc > 0 else 0
     ticks = (10 ** np.arange(0, max_exp + 1)).tolist()
@@ -117,7 +117,7 @@ def main():
     ax.set_yticklabels(y_labels, rotation=0)
     ax.invert_yaxis()
     ax.grid(True)
-    fig.savefig("250904.png")
+    fig.savefig("261222.png")
 
 
 def dump():
