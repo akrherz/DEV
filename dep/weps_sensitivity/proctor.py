@@ -27,6 +27,38 @@ TBD = -99
 YEARS = 20.0
 DATE_AXIS = pd.date_range("2007/01/01", "2026/12/31")
 MAN_META = {
+    "barley.man": {
+        "huc12": "-",
+        "fpath": "-",
+        "landuse": "G" * int(YEARS),
+        "tillage_code": 2,
+    },
+    "sugarbeets.man": {
+        "huc12": "-",
+        "fpath": "-",
+        "landuse": "E" * int(YEARS),
+        "tillage_code": 2,
+    },
+    "canola.man": {
+        "huc12": "-",
+        "fpath": "-",
+        "landuse": "O" * int(YEARS),
+        "tillage_code": 2,
+    },
+    "potatoes.man": {
+        "huc12": "-",
+        "fpath": "-",
+        "landuse": "V" * int(YEARS),
+        "tillage_code": 2,
+    },
+    "drybeans.man": {
+        "huc12": "-",
+        "fpath": "-",
+        "landuse": "M" * int(YEARS),
+        "tillage_code": 2,
+    },
+}
+SAVEME = {
     "070102020605_9.man": {
         "landuse": "CBCBCCCBCCCBCWPCCCCC",
         "tillage_code": 5,
@@ -151,21 +183,21 @@ def add_cli_meta(climate_file: str) -> dict:
     springdf = clidf[(clidf.index.month >= 3) & (clidf.index.month <= 5)]
     spring_ddd = (springdf["threeday_precip"] < 0.01).sum() / YEARS
     u, v = wind_components(
-        units("m/s") * springdf["wmps"].to_numpy(),
+        units("m/s") * springdf["wvl"].to_numpy(),
         units("deg") * springdf["wdir"].to_numpy(),
     )
     spring_drct = wind_direction(
-        units("m/s") * np.mean(u), units("m/s") * np.mean(v)
+        units("m/s") * np.mean(u.m), units("m/s") * np.mean(v.m)
     )
 
     falldf = clidf[(clidf.index.month >= 9)]
     fall_ddd = (falldf["threeday_precip"] < 0.01).sum() / YEARS
     u, v = wind_components(
-        units("m/s") * falldf["wmps"].to_numpy(),
+        units("m/s") * falldf["wvl"].to_numpy(),
         units("deg") * falldf["wdir"].to_numpy(),
     )
     fall_drct = wind_direction(
-        units("m/s") * np.mean(u), units("m/s") * np.mean(v)
+        units("m/s") * np.mean(u.m), units("m/s") * np.mean(v.m)
     )
 
     return {
@@ -258,7 +290,7 @@ def add_plot_meta() -> dict:
     }
 
 
-def make_run(runopts: WEPSRun) -> dict:
+def make_run(runopts: WEPSRun) -> dict | None:
     """Run WEPS and generate a dict result payload."""
     with open("weps.run", "w") as fh:
         fh.write(
@@ -351,8 +383,13 @@ def main(workers: int):
     os.makedirs("rundir", exist_ok=True)
 
     clifiles = glob.glob("climate_files/*")
-    windfiles = glob.glob("wind_files/*")
-    soilfiles = glob.glob("soil_files/*")
+    windfiles = glob.glob("wind_files/*")[:4]
+    soilfiles = [
+        "soil_files/2604204.ifc",
+        "soil_files/539707.ifc",
+        "soil_files/118912.ifc",
+        "soil_files/459287.ifc",
+    ]
     manfiles = list(MAN_META.keys())
     region_angles = [0, 90]
     tillage_direction = [0, 90]

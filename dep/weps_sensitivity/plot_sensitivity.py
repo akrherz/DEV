@@ -40,13 +40,17 @@ def make_scatter(
 def main():
     """Go Main."""
     resultsdf = pd.read_csv("results.csv")
-    LOG.info("Filtering bad man 090203090201_758.man")
-    resultsdf = resultsdf[resultsdf["man_file"] != "090203090201_758.man"]
+    # LOG.info("Filtering bad man 090203090201_758.man")
+    # resultsdf = resultsdf[resultsdf["man_file"] != "090203090201_758.man"]
 
     fig = figure(
         title="WEPS Sensitivity Analysis",
         subtitle=f"{len(resultsdf.index)} Runs",
         logo="dep",
+    )
+
+    print(
+        resultsdf[["erosion_tayr", "man_file"]].groupby("man_file").describe()
     )
 
     ax = fig.add_axes((0.07, 0.6, 0.15, 0.3))
