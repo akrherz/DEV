@@ -67,9 +67,16 @@ def main(hours: int, ignoreapi: bool) -> None:
         waiting = True
         while waiting:
             vhost = VHOST_MAPPER.get(vhost, vhost)
-            req = requests.get(
-                f"https://{vhost}{uri}", verify=ca_path, timeout=600
-            )
+            try:
+                req = requests.get(
+                    f"https://{vhost}{uri}", verify=ca_path, timeout=60
+                )
+            except requests.RequestException as e:
+                print(f"Request failed: {e}")
+                res = input("Try again?([y]/n) ")
+                if res == "n":
+                    waiting = False
+                continue
             # Rumfields Known Knowns
             if req.status_code in [200, 301, 400, 404, 422, 503]:
                 waiting = False
