@@ -235,8 +235,6 @@ def main(
     parseonly: bool,
 ) -> None:
     """Go Main."""
-    if icao is None and network is None:
-        raise ValueError("Must provide either ICAO or Network")
     if icao is not None:
         ctx = PROCESSING_CONTEXT(
             icao=icao,
@@ -245,6 +243,8 @@ def main(
             parseonly=parseonly,
         )
         process_icao(ctx)
+    elif network is None:
+        raise ValueError("Must provide either ICAO or Network")
     else:
         nt = NetworkTable(network, only_online=False)
         # Sort the ids so that we resume in the same order
