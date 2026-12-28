@@ -5,7 +5,7 @@ from datetime import datetime
 import requests
 import tqdm
 
-URL = "https://mesonet.agron.iastate.edu/data/mesonet.gif"
+URL = "http://mesonet.agron.iastate.edu/data/mesonet.gif"
 
 
 def main():
@@ -14,7 +14,7 @@ def main():
     progress = tqdm.tqdm(range(1_000))
     for _ in progress:
         start = datetime.now()
-        resp = requests.get(URL, timeout=10)
+        resp = requests.get(URL, timeout=60)
         elapsed = (datetime.now() - start).total_seconds()
         if elapsed > timing_max:
             timing_max = elapsed
