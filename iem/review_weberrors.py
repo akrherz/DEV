@@ -22,6 +22,7 @@ VHOST_MAPPER = {
     "mesonet2.agron.iastate.edu": "iem.local",
     "mesonet3.agron.iastate.edu": "iem.local",
     "mesonet4.agron.iastate.edu": "iem.local",
+    "mesonet-origin.agron.iastate.edu": "iem.local",
 }
 
 

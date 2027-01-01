@@ -1,11 +1,22 @@
 """Run lots of requests and see if something breaks."""
 
+# import socket
 from datetime import datetime
 
 import requests
 import tqdm
 
-URL = "http://mesonet.agron.iastate.edu/data/mesonet.gif"
+# import urllib3.util.connection as urllib3_cn
+
+
+# def allowed_gai_family():
+#    return socket.AF_INET
+
+
+# urllib3_cn.allowed_gai_family = allowed_gai_family
+
+
+URL = "https://mesonet.agron.iastate.edu/robots.txt"
 
 
 def main():
